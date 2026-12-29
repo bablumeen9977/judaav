@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>जुड़ाव</title>
+<meta name="claude:search" content="A Hindi mobile demo of a community networking app. A person makes a profile with social links, sends connect requests to sample members, posts on a help board, earns demo coins and shows a QR code.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#14302b;--mute:#55706a;--main:#0b6e5f;--on:#fff;--line:#cfdcd8;--hi:#f2b33d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1f1c;--card:#172c28;--ink:#e6f1ee;--mute:#9bb5af;--main:#4cc2ab;--on:#06231d;--line:#2b4540}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1f1c;--card:#172c28;--ink:#e6f1ee;--mute:#9bb5af;--main:#4cc2ab;--on:#06231d;--line:#2b4540}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;color:var(--main)}
+h2{margin:0;font-size:1.1rem}
+p{margin:4px 0;color:var(--mute)}
+nav{display:flex;gap:6px;overflow-x:auto;margin:12px 0}
+button{font:inherit;border:1px solid var(--main);background:transparent;color:var(--main);border-radius:8px;padding:7px 11px;white-space:nowrap;margin:6px 6px 0 0;cursor:pointer}
+button.on{background:var(--main);color:var(--on)}
+input,select,textarea{width:100%;font:inherit;padding:10px;margin:0 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:auto}
+article{background:var(--card);border-left:5px solid var(--hi);border-radius:8px;padding:12px;margin-bottom:10px}
+a{color:var(--main);margin-right:12px}
+#qr{background:#fff;padding:12px;width:max-content;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>जुड़ाव</h1><strong id="coins"></strong></header>
+<p>टीम सनातन का जुड़ने का मंच (डेमो)</p>
+<nav></nav>
+<p id="msg" role="status"></p>
+<section id="view"></section>
+</main>
+<script>
+const P=[{id:1,n:"आशा (नमूना)",c:"इंदौर",a:"भजन और संगीत"},{id:2,n:"विकास (नमूना)",c:"जयपुर",a:"क्रिकेट"},{id:3,n:"पूजा (नमूना)",c:"भोपाल",a:"सेवा कार्य"}];
+const blank=()=>({me:null,req:{},blocked:[],posts:[],coins:0,day:"",inv:0,space:""});
+let s=blank(),tab="लोग",q="";
+try{Object.assign(s,JSON.parse(localStorage.getItem("judaav2")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("judaav2",JSON.stringify(s))}catch(e){}};
+const $=i=>document.getElementById(i),val=i=>$(i).value.trim();
+const esc=t=>String(t||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const safe=u=>/^https:\/\/\S+$/i.test(u||"");
+const btn=(a,t,on)=>`<button data-a="${a}" class="${on?"on":""}">${t}</button>`;
+const F=[["n","नाम"],["c","शहर या गाँव"],["a","रुचि या काम"],["ph","मोबाइल नंबर"],["wa","WhatsApp नंबर"],["ig","Instagram लिंक"],["yt","YouTube लिंक"],["fb","Facebook लिंक"],["x","X लिंक"],["ot","कोई और लिंक"]];
+function card(p){const r=s.req[p.id];
+return `<article><h2>${esc(p.n)}</h2><p>${esc(p.c)}, ${esc(p.a)}</p>`+(r===2?"<p>साथी बन गए। असली ऐप में अब इनका नंबर और लिंक दिखेंगे।</p>":"<p>नंबर और लिंक सहमति के बाद दिखेंगे।</p>")+(r===2?btn("rm:"+p.id,"साथी हटाएँ"):r===1?btn("ok:"+p.id,"डेमो: स्वीकार करवाएँ",1):btn("rq:"+p.id,"जुड़ने की रिक्वेस्ट",1))+btn("rp:"+p.id,"रिपोर्ट")+"</article>"}
+function list(){const l=P.filter(p=>!s.blocked.includes(p.id)&&(tab!=="साथी"||s.req[p.id]===2)&&(p.n+p.c+p.a).includes(q));
+$("list").innerHTML=l.map(card).join("")||"<p>यहाँ अभी कोई नहीं है।</p>"}
+const views={
+"लोग":()=>`<input id="q" aria-label="खोजें" placeholder="नाम, शहर या रुचि खोजें" value="${esc(q)}"><div id="list"></div>`,
+"साथी":()=>views["लोग"](),
+"प्रोफ़ाइल":()=>{const m=s.me||{};return F.map(([k,t])=>`<label>${t}<input id="${k}" value="${esc(m[k])}" ${k==="ph"||k==="wa"?'inputmode="numeric"':""}></label>`).join("")+`<label><input type="checkbox" id="age" ${s.me?"checked":""}> मेरी उम्र 18 साल या ज़्यादा है</label><br>`+btn("sv","प्रोफ़ाइल सेव करें",1)+(s.me?btn("del","सारा डेटा मिटाएँ")+`<p>लिंक का QR (सबसे पहला भरा हुआ लिंक)</p><div id="qr"></div>`:"")},
+"मदद":()=>`<select id="kind" aria-label="प्रकार"><option>रक्तदान</option><option>रोज़गार</option><option>स्वयंसेवक</option><option>अन्य</option></select><textarea id="text" aria-label="ज़रूरत" placeholder="क्या मदद चाहिए, और कहाँ?"></textarea>`+btn("post","पोस्ट करें",1)+"<br><br>"+(s.posts.map((p,i)=>`<article><h2>${esc(p.k)}</h2><p>${esc(p.t)}</p>${btn("dp:"+i,"हटाएँ")}</article>`).join("")||"<p>पहली ज़रूरत पोस्ट करें।</p>"),
+"कॉइन":()=>`<article><h2>${s.coins} कॉइन</h2><p>बैज: ${s.coins>=500?"स्वर्ण":s.coins>=100?"रजत":"नया साथी"}</p><p>आज के आमंत्रण: ${s.inv}/10</p></article><p>असली ऐप में कॉइन तभी मिलेंगे जब बुलाया गया व्यक्ति प्रोफ़ाइल पूरी करे। कॉइन पैसे में नहीं बदलते।</p>`+btn("inv","डेमो: एक आमंत्रित सदस्य जुड़ा",1),
+"टीम":()=>`<article><h2>टीम सनातन Space</h2>${safe(s.space)?`<a href="${esc(s.space)}" target="_blank" rel="noopener">Space खोलें</a>`:"<p>अभी कोई लिंक नहीं जोड़ा गया।</p>"}</article><input id="sp" aria-label="Space लिंक" placeholder="Space का https:// लिंक">`+btn("space","लिंक सेव करें",1)};
+function draw(){
+document.querySelector("nav").innerHTML=Object.keys(views).map(k=>btn("tab:"+k,k,k===tab)).join("");
+$("coins").textContent=s.coins+" कॉइन";
+$("view").innerHTML=views[tab]();
+if($("list"))list();
+if($("qr")){const u=["ig","yt","fb","x","ot"].map(k=>s.me[k]).find(safe);
+if(u&&window.QRCode){try{new QRCode($("qr"),{text:encodeURI(u),width:160,height:160})}catch(e){$("qr").textContent="लिंक बहुत लंबा है।"}}else $("qr").textContent=u?"QR लोड नहीं हुआ।":"QR के लिए एक https:// लिंक जोड़ें।"}}
+document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;list()}});
+document.addEventListener("click",e=>{
+const b=e.target.closest("button[data-a]");if(!b)return;
+const [a,v]=b.dataset.a.split(":");let m="";
+if(a==="tab"){tab=v;q=""}
+else if(a==="rq"){if(!s.me){tab="प्रोफ़ाइल";m="पहले अपनी प्रोफ़ाइल बनाएँ।"}else s.req[v]=1}
+else if(a==="ok")s.req[v]=2;
+else if(a==="rm")delete s.req[v];
+else if(a==="bl"){s.blocked.push(+v);delete s.req[v];m="ब्लॉक कर दिया।"}
+else if(a==="rp")m="डेमो: असली ऐप में यह रिपोर्ट एडमिन के पास जाएगी।";
+else if(a==="sv"){const d={};F.forEach(([k])=>d[k]=val(k));
+const bad=!d.n?"अपना नाम लिखें।":!$("age").checked?"ऐप 18 साल से ऊपर वालों के लिए है।":[d.ph,d.wa].some(x=>x&&!/^\+?\d{10,13}$/.test(x))?"नंबर 10 से 13 अंकों का लिखें।":["ig","yt","fb","x","ot"].some(k=>d[k]&&!safe(d[k]))?"हर लिंक https:// से शुरू करें।":"";
+if(bad){$("msg").textContent=bad;scrollTo(0,0);return}s.me=d;m="प्रोफ़ाइल सेव हो गई।"}
+else if(a==="del"){if(b.textContent!=="पक्का मिटाएँ"){b.textContent="पक्का मिटाएँ";return}s=blank();m="सारा डेटा मिट गया।"}
+else if(a==="post"){if(!val("text"))m="पहले ज़रूरत लिखें।";else s.posts.unshift({k:val("kind"),t:val("text")});if(m){$("msg").textContent=m;return}}
+else if(a==="dp")s.posts.splice(+v,1);
+else if(a==="inv"){const t=new Date().toDateString();if(s.day!==t){s.day=t;s.inv=0}
+if(s.inv>=10)m="आज की सीमा पूरी हो गई।";else{s.inv++;s.coins+=10}}
+else if(a==="space"){if(!safe(val("sp"))){$("msg").textContent="https:// वाला लिंक डालें।";return}s.space=val("sp")}
+save();draw();$("msg").textContent=m;if(m)scrollTo(0,0)});
+draw();
+</script>
+</body>
+</html>
